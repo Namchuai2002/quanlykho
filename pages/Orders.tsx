@@ -12,6 +12,8 @@ const toDateTimeLocal = (iso?: string) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
+const PRESET_UNITS = ['Gói', 'Thùng'];
+
 export const Orders: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -34,7 +36,8 @@ export const Orders: React.FC = () => {
   const [page, setPage] = useState(1);
   const PER_PAGE = 10;
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
-  const [newOrderUnit, setNewOrderUnit] = useState<'Thùng' | 'Gói'>('Gói');
+  const [newOrderUnit, setNewOrderUnit] = useState<string>('Gói');
+  const [newOrderUnitCustom, setNewOrderUnitCustom] = useState('');
   const [newOrderLinePrice, setNewOrderLinePrice] = useState(0);
   const [discountPercent, setDiscountPercent] = useState(0);
   const [newOrderLineDiscount, setNewOrderLineDiscount] = useState(0);
@@ -445,6 +448,7 @@ export const Orders: React.FC = () => {
     }
     const linePrice = Math.max(0, newOrderLinePrice);
     const lineDisc = Math.max(0, Math.min(100, newOrderLineDiscount || 0));
+    const effUnit = newOrderUnit === 'Khác' ? (newOrderUnitCustom.trim() || 'Khác') : (newOrderUnit || 'Gói');
 
     const existingItem = cart.find(item => item.productId === selectedProductId);
     if (existingItem) {
@@ -456,7 +460,7 @@ export const Orders: React.FC = () => {
       setCart(cart.map(item => item.productId === selectedProductId ? {
         ...item,
         quantity: newQty,
-        unit: newOrderUnit || item.unit || 'Gói',
+        unit: effUnit,
         price: linePrice > 0 ? linePrice : item.price,
         discountPercent: lineDisc > 0 ? lineDisc : (item.discountPercent ?? 0),
       } : item));
@@ -470,13 +474,14 @@ export const Orders: React.FC = () => {
         name: product.name,
         price: linePrice,
         quantity: newOrderQuantity,
-        unit: newOrderUnit || 'Gói',
+        unit: effUnit,
         discountPercent: lineDisc,
       }]);
     }
     setSelectedProductId('');
     setNewOrderQuantity(1);
     setNewOrderUnit('Gói');
+    setNewOrderUnitCustom('');
     setNewOrderLinePrice(0);
     setNewOrderLineDiscount(0);
   };
@@ -597,6 +602,7 @@ export const Orders: React.FC = () => {
             setSelectedProductId('');
             setNewOrderQuantity(1);
             setNewOrderUnit('Gói');
+            setNewOrderUnitCustom('');
             setNewOrderLinePrice(0);
             setNewOrderLineDiscount(0);
             setDiscountPercent(0);
@@ -705,6 +711,7 @@ export const Orders: React.FC = () => {
                           setSelectedProductId('');
                           setNewOrderQuantity(1);
                           setNewOrderUnit('Gói');
+                          setNewOrderUnitCustom('');
                           setNewOrderLinePrice(0);
                           setNewOrderLineDiscount(0);
                           setIsModalOpen(true);
@@ -807,6 +814,7 @@ export const Orders: React.FC = () => {
           setSelectedProductId('');
           setNewOrderQuantity(1);
           setNewOrderUnit('Gói');
+          setNewOrderUnitCustom('');
           setNewOrderLinePrice(0);
           setNewOrderLineDiscount(0);
           setDiscountPercent(0);
@@ -943,15 +951,40 @@ export const Orders: React.FC = () => {
               </div>
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-gray-600 mb-1">ĐVT</label>
-                <select
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white text-sm"
-                  value={newOrderUnit}
-                  onChange={(e) => setNewOrderUnit(e.target.value as any)}
-                  disabled={editingOrder?.status === OrderStatus.COMPLETED}
-                >
-                  <option value="Gói">Gói</option>
-                  <option value="Thùng">Thùng</option>
-                </select>
+                {newOrderUnit === 'Khác' ? (
+                  <div className="flex gap-1">
+                    <input
+                      type="text"
+                      autoFocus
+                      className="flex-1 min-w-0 px-3 py-2 border border-blue-300 bg-white rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
+                      placeholder="Nhập ĐVT..."
+                      value={newOrderUnitCustom}
+                      onChange={(e) => setNewOrderUnitCustom(e.target.value)}
+                      disabled={editingOrder?.status === OrderStatus.COMPLETED}
+                    />
+                    <button
+                      type="button"
+                      title="Chọn lại ĐVT có sẵn"
+                      onClick={() => { setNewOrderUnit('Gói'); setNewOrderUnitCustom(''); }}
+                      disabled={editingOrder?.status === OrderStatus.COMPLETED}
+                      className="px-2 py-2 text-xs font-semibold text-gray-600 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 h-[38px] disabled:opacity-50"
+                    >
+                      ↩
+                    </button>
+                  </div>
+                ) : (
+                  <select
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white text-sm"
+                    value={newOrderUnit}
+                    onChange={(e) => setNewOrderUnit(e.target.value)}
+                    disabled={editingOrder?.status === OrderStatus.COMPLETED}
+                  >
+                    {PRESET_UNITS.map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                    <option value="Khác">Khác</option>
+                  </select>
+                )}
               </div>
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-gray-600 mb-1">Số lượng</label>
@@ -1029,18 +1062,40 @@ export const Orders: React.FC = () => {
                           <p className="text-sm font-medium text-gray-800 truncate">{item.name}</p>
                         </div>
                         <div className="col-span-1">
-                          <select
-                            className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-xs bg-white focus:ring-2 focus:ring-blue-500"
-                            value={item.unit || 'Gói'}
-                            onChange={(e) => {
-                              const unit = e.target.value as any;
-                              setCart(cart.map((ci, i) => i === idx ? { ...ci, unit } : ci));
-                            }}
-                            disabled={editingOrder?.status === OrderStatus.COMPLETED}
-                          >
-                            <option value="Gói">Gói</option>
-                            <option value="Thùng">Thùng</option>
-                          </select>
+                          {PRESET_UNITS.includes(item.unit || '') ? (
+                            <select
+                              className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-xs bg-white focus:ring-2 focus:ring-blue-500"
+                              value={item.unit}
+                              onChange={(e) => {
+                                const unit = e.target.value === 'Khác' ? '' : e.target.value;
+                                setCart(cart.map((ci, i) => i === idx ? { ...ci, unit } : ci));
+                              }}
+                              disabled={editingOrder?.status === OrderStatus.COMPLETED}
+                            >
+                              {PRESET_UNITS.map((u) => (
+                                <option key={u} value={u}>{u}</option>
+                              ))}
+                              <option value="Khác">Khác</option>
+                            </select>
+                          ) : (
+                            <input
+                              type="text"
+                              autoFocus
+                              className="w-full px-2 py-1.5 border border-gray-300 rounded-md text-xs bg-white focus:ring-2 focus:ring-blue-500"
+                              placeholder="ĐVT"
+                              value={item.unit || ''}
+                              onChange={(e) => {
+                                const unit = e.target.value;
+                                setCart(cart.map((ci, i) => i === idx ? { ...ci, unit } : ci));
+                              }}
+                              onBlur={() => {
+                                if (!(item.unit || '').trim()) {
+                                  setCart(cart.map((ci, i) => i === idx ? { ...ci, unit: 'Gói' } : ci));
+                                }
+                              }}
+                              disabled={editingOrder?.status === OrderStatus.COMPLETED}
+                            />
+                          )}
                         </div>
                         <div className="col-span-1">
                           <NumberInput
